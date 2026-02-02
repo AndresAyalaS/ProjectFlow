@@ -1,0 +1,92 @@
+version: '3.8'
+
+services:
+  # PostgreSQL Database
+  postgres:
+    image: postgres:16-alpine
+    container_name: projectflow-postgres
+    environment:
+      POSTGRES_USER: projectflow
+      POSTGRES_PASSWORD: projectflow_secret
+      POSTGRES_DB: projectflow_db
+    ports:
+      - "5434:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U projectflow -d projectflow_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - projectflow-network
+
+  # Redis Cache
+  redis:
+    image: redis:7-alpine
+    container_name: projectflow-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - projectflow-network
+
+  # Backend API
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: projectflow-api
+    environment:
+      NODE_ENV: development
+      PORT: 3000
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_USERNAME: projectflow
+      DB_PASSWORD: projectflow_secret
+      DB_DATABASE: projectflow_db
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      WS_CORS_ORIGIN: http://localhost:4200
+      DASHBOARD_CACHE_TTL: 30
+      LOG_LEVEL: debug
+    ports:
+      - "3000:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - ./backend/src:/app/src
+    networks:
+      - projectflow-network
+
+  # Frontend (Development)
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: projectflow-frontend
+    ports:
+      - "4200:4200"
+    volumes:
+      - ./frontend/src:/app/src
+    depends_on:
+      - backend
+    networks:
+      - projectflow-network
+
+volumes:
+  postgres_data:
+  redis_data:
+
+networks:
+  projectflow-network:
+    driver: bridge

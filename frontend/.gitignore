@@ -1,0 +1,17 @@
+# Dependencies
+node_modules/
+
+# Build
+dist/
+.angular/cache
+
+# Angular
+.angular/
+
+# Environment
+.env
+.env.local
+
+# Logs
+*.log
+npm-debug.log*
